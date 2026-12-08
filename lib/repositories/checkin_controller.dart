@@ -333,7 +333,7 @@ class CheckInController extends ChangeNotifier {
           realtimeStatus != RealtimeSyncStatus.subscribed;
       _pendingForceReconnect = false;
       if (shouldReconnect) {
-        await _subscribeRealtime(spaceId, ++_bindGeneration);
+        _subscribeRealtime(spaceId, ++_bindGeneration);
       }
     } catch (error) {
       _pendingForceReconnect = false;
@@ -652,7 +652,7 @@ class CheckInController extends ChangeNotifier {
   Future<void> unlinkRemoteSpace() async {
     _bindGeneration++;
     _pendingForceReconnect = false;
-    await _cancelSubscriptions();
+    _detachSubscriptions();
     final previousSpaceId = _profile.spaceId;
     _profile = _profile.copyWith(clearRemoteSpace: true);
     _checkInChannelStatus = RealtimeSyncStatus.disconnected;
@@ -675,7 +675,7 @@ class CheckInController extends ChangeNotifier {
 
   Future<void> _bindRemoteSpace(String spaceId) async {
     final generation = ++_bindGeneration;
-    await _cancelSubscriptions();
+    _detachSubscriptions();
 
     try {
       final remoteWeeks = await _remoteGateway.fetchCheckIns(spaceId);
@@ -698,7 +698,7 @@ class CheckInController extends ChangeNotifier {
       }
       _notifySafely();
 
-      await _subscribeRealtime(spaceId, generation);
+      _subscribeRealtime(spaceId, generation);
     } catch (error) {
       if (!_disposed &&
           generation == _bindGeneration &&
@@ -710,8 +710,8 @@ class CheckInController extends ChangeNotifier {
     }
   }
 
-  Future<void> _subscribeRealtime(String spaceId, int generation) async {
-    await _cancelSubscriptions();
+  void _subscribeRealtime(String spaceId, int generation) {
+    _detachSubscriptions();
     if (_disposed ||
         generation != _bindGeneration ||
         _profile.spaceId != spaceId) {
@@ -911,13 +911,17 @@ class CheckInController extends ChangeNotifier {
     await _widgetBridge.publishSnapshot(currentWidgetSnapshot);
   }
 
-  Future<void> _cancelSubscriptions() async {
+  void _detachSubscriptions() {
     final checkInSub = _checkInSubscription;
     _checkInSubscription = null;
     final spaceSub = _spaceSubscription;
     _spaceSubscription = null;
-    await checkInSub?.cancel();
-    await spaceSub?.cancel();
+    if (checkInSub != null) {
+      unawaited(checkInSub.cancel());
+    }
+    if (spaceSub != null) {
+      unawaited(spaceSub.cancel());
+    }
   }
 
   void _notifySafely() {
@@ -930,9 +934,8 @@ class CheckInController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _bindGeneration++;
-    unawaited(
-      _cancelSubscriptions().whenComplete(() => _remoteGateway.dispose()),
-    );
+    _detachSubscriptions();
+    unawaited(_remoteGateway.dispose());
     super.dispose();
   }
 }

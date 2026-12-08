@@ -367,6 +367,10 @@ revoke all on function public.update_space_names(uuid, text, text) from public;
 revoke all on function public.leave_space(uuid) from public;
 revoke all on function public.upsert_checkin_slices(uuid, date, jsonb, jsonb, jsonb) from public;
 
+grant usage on schema public to authenticated;
+revoke all on table public.spaces, public.weekly_checkins from anon, authenticated;
+grant select on table public.spaces, public.weekly_checkins to authenticated;
+
 grant execute on function public.create_space(text, text) to authenticated;
 grant execute on function public.join_space_by_code(text, text) to authenticated;
 grant execute on function public.update_space_names(uuid, text, text) to authenticated;
